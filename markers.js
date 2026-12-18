@@ -24,21 +24,22 @@ export function visitsFrom(markers){
  }
  return {visits,byMarker};
 }
-export function placeMarkers(markers,{x,y,netAt,start,end,l,r,t,b,showCaves,showBodies}){
+export function placeMarkers(markers,{x,y,netAt,start,end,l,r,t,b,showCaves,showBodies,markerScale=2}){
  const pins=[];
  for(const body of [false,true]){
   for(const m of markers){
    const kind=caveKind(m[1]),corpse=isCorpse(m[1]);
    if(m[0]<start||m[0]>end||corpse!==body||(corpse?!showBodies:kind&&!showCaves))continue;
-   const ax=Math.round(x(m[0])),ay=Math.round(y(netAt(m[0]))),radius=corpse?4:6;
-   const offsets=corpse?[0]:kind==='exit'?[0,13,-13,24,-24]:[0,-13,13,-24,24];
+   const ax=Math.round(x(m[0])),ay=Math.round(y(netAt(m[0]))),radius=(corpse?4:7)*markerScale;
+   const bx=Math.max(l+radius,Math.min(r-radius,ax)),by=Math.max(t+radius,Math.min(b-radius,ay));
+   const offsets=(corpse?[0]:kind==='exit'?[0,13,-13,24,-24]:[0,-13,13,-24,24]).map(v=>v*markerScale);
    let chosen=null;
-   const rows=[0];for(let i=1;i<=Math.ceil((b-t)/13);i++)rows.push(-13*i);for(let i=1;i<=Math.ceil((b-t)/13);i++)rows.push(13*i);
+   const step=13*markerScale;const rows=[0];for(let i=1;i<=Math.ceil((b-t)/step);i++)rows.push(-step*i);for(let i=1;i<=Math.ceil((b-t)/step);i++)rows.push(step*i);
    for(const dy of rows){for(const dx of offsets){
-    const px=ax+dx,py=ay+dy;
-    if(px<l||px>r||py<t||py>b)continue;
+    const px=bx+dx,py=by+dy;
+    if(px-radius<l||px+radius>r||py-radius<t||py+radius>b)continue;
     if(pins.some(p=>Math.abs(p.x-px)<p.radius+radius+1&&Math.abs(p.y-py)<p.radius+radius+1))continue;
-    chosen={x:px,y:py};break;
+    chosen={x:px,y:py,scale:markerScale};break;
    }if(chosen)break;}
    if(chosen)pins.push({...chosen,ax,ay,radius,m,corpse,kind});
   }

@@ -1,5 +1,5 @@
-import{encode,decodeCompressed}from './codec.js?v=6';
-import{API_BASE}from './api.js?v=6';
+import{encode,decodeCompressed}from './codec.js?v=7';
+import{API_BASE}from './api.js?v=7';
 const MAX=256*1024;
 const AAD=new TextEncoder().encode('ShaftJournal:share:v1');
 const ID=/^[A-Za-z0-9_-]{22}$/;
