@@ -1,7 +1,7 @@
-import{recover}from './recovery.js?v=5';
-import{configured,uploadGraph,openHosted}from './hosted.js?v=5';
-import{categories,colors,encode,decode,totals,example}from './codec.js?v=5';
-import{isCorpse,caveKind,cleanName,shaftColor,visitsFrom,placeMarkers,corpseDrop}from './markers.js?v=5';
+import{recover}from './recovery.js?v=6';
+import{configured,uploadGraph,openHosted}from './hosted.js?v=6';
+import{categories,colors,encode,decode,totals,example}from './codec.js?v=6';
+import{isCorpse,caveKind,cleanName,shaftColor,visitsFrom,placeMarkers,corpseDrop}from './markers.js?v=6';
 const $=id=>document.getElementById(id),canvas=$('plot'),ctx=canvas.getContext('2d');
 const overlay=$('hoverPlot'),octx=overlay.getContext('2d');
 const font='14px ui-monospace, Consolas, monospace';
@@ -35,7 +35,7 @@ async function reload(){
   if(data.meta){$('shaftCount').textContent=data.meta.shafts;$('shaftRate').textContent=(data.meta.shafts*3600/length()).toFixed(1);$('shaftAverage').textContent=data.meta.shafts?money(data.meta.shaftProfit/data.meta.shafts):'—';}
   detailCache=null;available=categories.map((_,i)=>i).filter(i=>data.points.some(p=>p[i+1]!==0||(i===3&&p[7]!==0)));if(!available.length)available=[0];({visits,byMarker}=visitsFrom(data.markers));updateStats();
   $('details').textContent=data.points.length+' points · '+location.href.length+' URL characters';
-  $('status').textContent=location.hash.startsWith('#sj3=')?'Encrypted shared graph · expires after 30 days':location.hash.startsWith('#sj2=')?'Loaded from URL · lossless gzip compression':'Loaded from URL · legacy uncompressed link';
+  $('status').textContent=location.hash.startsWith('#sj3=')?('Encrypted shared graph · expires after 30 days'+(new URLSearchParams(location.search).get('preview')==='1'?' · public Discord preview':'')):location.hash.startsWith('#sj2=')?'Loaded from URL · lossless gzip compression':'Loaded from URL · legacy uncompressed link';
   buildFilters();
   $('caves').hidden=!data.markers.some(m=>caveKind(m[1]));
   draw();
@@ -149,7 +149,7 @@ function drawHover(){
 }
 function scheduleHover(){if(!hoverRequest)hoverRequest=requestAnimationFrame(()=>{hoverRequest=0;drawHover()})}
 function reset(){if(!data)return;start=0;end=length();draw()}
-$('demo').onclick=async()=>{try{location.hash=await encode(example)}catch(e){$('empty').hidden=false;$('message').textContent=e.message}};
+$('demo').onclick=async()=>{try{if(new URLSearchParams(location.search).has('preview')){const u=new URL(location.href);u.searchParams.delete('preview');history.replaceState(null,'',u)}location.hash=await encode(example)}catch(e){$('empty').hidden=false;$('message').textContent=e.message}};
 $('share').onclick=async()=>{
  if(!data)return;
  const button=$('share'),current=data,originalHash=location.hash;button.disabled=true;
@@ -158,12 +158,16 @@ $('share').onclick=async()=>{
    $('status').textContent='Preparing link…';
    url=new URL(location.href);
    url.hash=originalHash.startsWith('#sj3=')?originalHash:configured()?await uploadGraph(current):await encode(current);
+   if(url.searchParams.get('preview')==='1'&&originalHash.startsWith('#sj3=')){
+    const [id,key]=originalHash.slice(5).split('.');
+    if(/^[A-Za-z0-9_-]{22}$/.test(id)&&/^[A-Za-z0-9_-]{43}$/.test(key))url=new URL('https://shaftjournal-share.botius.workers.dev/s/'+id+'#'+key);
+   }else url.searchParams.delete('preview');
    try{await navigator.clipboard.writeText(url.href)}catch{prompt('Copy graph link:',url.href)}
    $('status').textContent='Graph link ready · '+url.href.length+' characters.';
  }catch(e){$('status').textContent=e.message+' You can still copy a self-contained link.'}
  finally{button.disabled=false;}
 };
-$('offline').onclick=async()=>{if(!data)return;try{const url=new URL(location.href);url.hash=await encode(data);try{await navigator.clipboard.writeText(url.href)}catch{prompt('Copy graph link:',url.href)}$('status').textContent='Self-contained link ready.'}catch(e){$('status').textContent=e.message}};
+$('offline').onclick=async()=>{if(!data)return;try{const url=new URL(location.href);url.searchParams.delete('preview');url.hash=await encode(data);try{await navigator.clipboard.writeText(url.href)}catch{prompt('Copy graph link:',url.href)}$('status').textContent='Self-contained link ready.'}catch(e){$('status').textContent=e.message}};
 $('caves').onclick=()=>{showCaves=!showCaves;$('caves').setAttribute('aria-pressed',String(showCaves));draw()};$('bodies').onclick=()=>{showBodies=!showBodies;$('bodies').setAttribute('aria-pressed',String(showBodies));draw()};$('reset').onclick=reset;$('gross').onclick=()=>{gross=!gross;$('gross').setAttribute('aria-pressed',String(gross));draw()};
 for(const m of ['lines','breakdown'])$(m).onclick=()=>{mode=m;$('lines').setAttribute('aria-pressed',String(m==='lines'));$('breakdown').setAttribute('aria-pressed',String(m==='breakdown'));draw()};
 canvas.onpointermove=e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){const span=drag.end-drag.start;start=Math.max(0,Math.min(length()-span,drag.start-(mouse.x-drag.x)/(geom.r-geom.l)*span));end=start+span;draw()}else scheduleHover()};
