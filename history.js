@@ -21,7 +21,7 @@ export function graphLink(value){
 function valid(s){
  const url=graphLink(s?.url);
  if(!url||typeof s.title!=='string'||s.title.length>100||!Number.isFinite(s.net)||!Number.isFinite(s.duration)||s.duration<=0||!Number.isFinite(s.viewed))return null;
- return {url,title:s.title,net:s.net,duration:s.duration,viewed:s.viewed};
+ return {url,title:s.title,net:s.net,duration:s.duration,viewed:s.viewed,...(s.unavailable===true?{unavailable:true}:{})};
 }
 export function recent(storage){
  try{const a=JSON.parse(storage.getItem(KEY)||'[]');return Array.isArray(a)?a.map(valid).filter(Boolean).slice(0,5):[];}catch{return [];}
@@ -33,3 +33,12 @@ export function remember(storage,entry){
  }catch{return false;}
 }
 export function clearRecent(storage){try{storage.removeItem(KEY);return true;}catch{return false;}}
+
+export function removeRecent(storage,url){
+ const link=graphLink(url);if(!link)return false;
+ try{storage.setItem(KEY,JSON.stringify(recent(storage).filter(r=>r.url.split('#')[1]!==link.split('#')[1])));return true;}catch{return false;}
+}
+export function markUnavailable(storage,url){
+ const link=graphLink(url);if(!link)return false;
+ try{storage.setItem(KEY,JSON.stringify(recent(storage).map(r=>r.url.split('#')[1]===link.split('#')[1]?{...r,unavailable:true}:r)));return true;}catch{return false;}
+}

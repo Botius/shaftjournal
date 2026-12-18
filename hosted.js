@@ -1,5 +1,5 @@
-import{encode,decodeCompressed}from './codec.js?v=7';
-import{API_BASE}from './api.js?v=7';
+import{encode,decodeCompressed}from './codec.js?v=8';
+import{API_BASE}from './api.js?v=8';
 const MAX=256*1024;
 const AAD=new TextEncoder().encode('ShaftJournal:share:v1');
 const ID=/^[A-Za-z0-9_-]{22}$/;
@@ -40,7 +40,7 @@ export async function openHosted(hash){
   const url=api()+'/'+parts[0];let r=await request(url);
   // KV is eventually consistent. Retry a fresh 404 briefly, not indefinitely.
   for(const delay of [1100,2500]){if(r.status!==404)break;await new Promise(resolve=>setTimeout(resolve,delay));r=await request(url);}
-  if(!r.ok)throw Error(r.status===404?'Graph expired, or is not yet available. Try again shortly.':'Graph could not be loaded ('+r.status+').');
+  if(!r.ok){const e=Error(r.status===404?'Graph expired or unavailable. If it was just shared, try again shortly.':'Graph could not be loaded ('+r.status+').');e.status=r.status;throw e;}
   const reader=r.body.getReader(),out=new Uint8Array(MAX);let n=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;if(n+value.length>MAX)throw Error('Graph exceeds size limit.');out.set(value,n);n+=value.length;}}
   finally{await reader.cancel().catch(()=>{});reader.releaseLock();}

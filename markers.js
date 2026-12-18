@@ -30,18 +30,27 @@ export function placeMarkers(markers,{x,y,netAt,start,end,l,r,t,b,showCaves,show
   for(const m of markers){
    const kind=caveKind(m[1]),corpse=isCorpse(m[1]);
    if(m[0]<start||m[0]>end||corpse!==body||(corpse?!showBodies:kind&&!showCaves))continue;
-   const ax=Math.round(x(m[0])),ay=Math.round(y(netAt(m[0]))),radius=(corpse?4:7)*markerScale;
-   const bx=Math.max(l+radius,Math.min(r-radius,ax)),by=Math.max(t+radius,Math.min(b-radius,ay));
-   const offsets=(corpse?[0]:kind==='exit'?[0,13,-13,24,-24]:[0,-13,13,-24,24]).map(v=>v*markerScale);
-   let chosen=null;
-   const step=13*markerScale;const rows=[0];for(let i=1;i<=Math.ceil((b-t)/step);i++)rows.push(-step*i);for(let i=1;i<=Math.ceil((b-t)/step);i++)rows.push(step*i);
-   for(const dy of rows){for(const dx of offsets){
-    const px=bx+dx,py=by+dy;
-    if(px-radius<l||px+radius>r||py-radius<t||py+radius>b)continue;
-    if(pins.some(p=>Math.abs(p.x-px)<p.radius+radius+1&&Math.abs(p.y-py)<p.radius+radius+1))continue;
-    chosen={x:px,y:py,scale:markerScale};break;
-   }if(chosen)break;}
-   if(chosen)pins.push({...chosen,ax,ay,radius,m,corpse,kind});
+   const ax=Math.round(x(m[0])),ay=Math.round(y(netAt(m[0])));
+   const scale=corpse?Math.max(1.5,markerScale):markerScale,radius=(corpse?4:7)*scale;
+   const lo=Math.ceil(t+radius),hi=Math.floor(b-radius);
+   if(lo>hi)continue;
+   const base=Math.max(lo,Math.min(hi,ay));
+   function search(direction){
+    let py=base;
+    while(py>=lo&&py<=hi){
+     let next=py;
+     for(const p of pins){
+      const gap=Math.ceil(p.radius+radius+1);
+      if(Math.abs(p.x-ax)<gap&&Math.abs(p.y-py)<gap)
+       next=direction>0?Math.max(next,p.y+gap):Math.min(next,p.y-gap);
+     }
+     if(next===py)return py;
+     py=next;
+    }
+    return null;
+   }
+   const py=search(corpse?-1:1)??search(corpse?1:-1);
+   if(py!==null)pins.push({x:ax,y:py,scale,ax,ay,radius,m,corpse,kind});
   }
  }
  return pins;
