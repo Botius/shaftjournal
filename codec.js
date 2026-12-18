@@ -1,5 +1,5 @@
 export const categories=['Mining','Fiesta','Flask','Corpses','Other','Glossy/Refined'];
-export const colors=['#91bfab','#d1bd7d','#dc9e64','#8db9db','#9caeb3','#b39ad8'];
+export const colors=['#79bb9c','#d6bd70','#e79b58','#77b4e5','#91a2ac','#c48de4'];
 const MAX_DECODED=2_000_000;
 const to64=bytes=>{
   let str='';
