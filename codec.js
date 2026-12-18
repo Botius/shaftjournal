@@ -1,14 +1,51 @@
 export const categories=['Mining','Fiesta','Flask','Corpses','Other','Glossy/Refined'];
 export const colors=['#91bfab','#d1bd7d','#dc9e64','#8db9db','#9caeb3','#b39ad8'];
-export function encode(data){
-  const bytes=new TextEncoder().encode(JSON.stringify(data));
-  return btoa(Array.from(bytes,b=>String.fromCharCode(b)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const MAX_DECODED=2_000_000;
+const to64=bytes=>{
+  let str='';
+  for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(str).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+};
+const from64=raw=>Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+export function encodeLegacy(data){return to64(new TextEncoder().encode(JSON.stringify(data)))}
+async function transform(bytes,stream,limit){
+  const reader=new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const chunks=[];let n=0;
+  try{
+    for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>limit)throw Error('Graph data exceeds size limit.');chunks.push(value);}
+  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  const out=new Uint8Array(n);let off=0;for(const c of chunks){out.set(c,off);off+=c.length}return out;
 }
-export function decode(hash){
-  if(!hash.startsWith('#sj1='))throw Error('No graph data in the URL.');
+export async function encode(data){
+  validate(data);
+  // Deltas are used only for exact safe integer points. Fractional values or
+  // out-of-range deltas use original numbers, without rounding.
+  let previous=Array(8).fill(0);
+  const canDelta=data.points.every(p=>p.every(Number.isSafeInteger));
+  const points=canDelta?data.points.map(p=>{const d=p.map((v,i)=>v-previous[i]);previous=p;return d}):data.points;
+  const payload=[data.title,canDelta?1:0,points,data.markers];
+  const bytes=new TextEncoder().encode(JSON.stringify(payload));
+  const compressed=await transform(bytes,new CompressionStream('gzip'),MAX_DECODED);
+  return 'sj2='+to64(compressed);
+}
+export async function decode(hash){
+  if(!hash.startsWith('#sj1=')&&!hash.startsWith('#sj2='))throw Error('No graph data in the URL.');
   const raw=hash.slice(5);
   if(!raw||raw.length>200000||!/^[A-Za-z0-9_-]+$/.test(raw))throw Error('Invalid graph link.');
-  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+  let bytes=from64(raw);
+  if(hash.startsWith('#sj1='))return validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+  bytes=await transform(bytes,new DecompressionStream('gzip'),MAX_DECODED);
+  const payload=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  if(!Array.isArray(payload)||payload.length!==4||![0,1].includes(payload[1])||!Array.isArray(payload[2])||payload[2].length>4000)throw Error('Invalid compressed graph.');
+  const [title,delta,rows,markers]=payload;
+  let previous=Array(8).fill(0);
+  const points=delta?rows.map(row=>{
+    if(!Array.isArray(row)||row.length!==8||!row.every(Number.isSafeInteger))throw Error('Invalid delta point.');
+    const p=row.map((v,i)=>previous[i]+v);if(!p.every(Number.isSafeInteger))throw Error('Invalid integer point.');previous=p;return p;
+  }):rows;
+  return validate({v:1,title,points,markers});
+}
+function validate(data){
   if(!data||data.v!==1||typeof data.title!=='string'||data.title.length>100||!Array.isArray(data.points)||data.points.length<2||data.points.length>4000)throw Error('Unsupported graph data.');
   let last=-1;
   for(const p of data.points){

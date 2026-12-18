@@ -6,16 +6,18 @@ const time=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
 const net=p=>p.slice(1,7).reduce((s,v,i)=>s+(mask[i]?v:0),0);
 const grossVal=p=>net(p)+(mask[3]?p[7]-p[4]:0);
 const length=()=>data.points.at(-1)[0];
-function reload(){
+let loadGeneration=0;
+async function reload(){
+ const generation=++loadGeneration;
  try{
-  data=decode(location.hash);start=0;end=length();mouse=null;mask=categories.map(()=>true);$('empty').hidden=true;$('panel').hidden=false;
+  const incoming=await decode(location.hash);if(generation!==loadGeneration)return;data=incoming;start=0;end=length();mouse=null;mask=categories.map(()=>true);$('empty').hidden=true;$('panel').hidden=false;
   $('title').textContent=data.title;const last=data.points.at(-1),n=totals(last);
   $('net').textContent=money(n);$('rate').textContent=money((n-last[4])*3600/length());$('duration').textContent=time(length());
   $('details').textContent=data.points.length+' points · '+location.href.length+' URL characters';
-  $('status').textContent='Loaded from URL · uncompressed JSON, Base64URL encoded';
+  $('status').textContent=location.hash.startsWith('#sj2=')?'Loaded from URL · lossless gzip compression':'Loaded from URL · legacy uncompressed link';
   $('filters').replaceChildren();categories.forEach((c,i)=>{if(!data.points.some(p=>p[i+1]!==0))return;const b=document.createElement('button'),s=document.createElement('i');s.className='swatch';s.style.background=colors[i];b.append(s,document.createTextNode(c));b.setAttribute('aria-pressed','true');b.onclick=()=>{mask[i]=!mask[i];if(!mask.some((m,j)=>m&&data.points.some(p=>p[j+1]!==0)))mask.fill(true);$('filters').querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(mask[categories.indexOf(el.textContent)])));draw()};$('filters').append(b)});
   draw();
- }catch(e){data=null;$('panel').hidden=true;$('empty').hidden=false;$('emptyTitle').textContent=location.hash?'Invalid graph link':'Open a graph link';$('message').textContent=location.hash?e.message:'This viewer reconstructs a graph from the link itself. Load the sample to create an uncompressed test link.';}
+ }catch(e){if(generation!==loadGeneration)return;data=null;$('panel').hidden=true;$('empty').hidden=false;$('emptyTitle').textContent=location.hash?'Invalid graph link':'Open a graph link';$('message').textContent=location.hash?e.message:'This viewer reconstructs a graph from the link itself. Load the sample to create a compressed test link.';}
 }
 function draw(){
  if(!data)return;
@@ -43,8 +45,8 @@ function draw(){
  ctx.restore()
 }
 function reset(){if(!data)return;start=0;end=length();draw()}
-$('demo').onclick=()=>{location.hash='sj1='+encode(example)};
-$('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('status').textContent='Graph link copied.'}catch{prompt('Copy graph link:',location.href)}};
+$('demo').onclick=async()=>{try{location.hash=await encode(example)}catch(e){$('empty').hidden=false;$('message').textContent=e.message}};
+$('share').onclick=async()=>{let url;try{url=new URL(location.href);url.hash=await encode(data);await navigator.clipboard.writeText(url.href);$('status').textContent='Compressed graph link copied · '+url.href.length+' characters.'}catch{prompt('Copy graph link:',url?.href||location.href)}};
 $('reset').onclick=reset;$('gross').onclick=()=>{gross=!gross;$('gross').setAttribute('aria-pressed',String(gross));draw()};
 for(const m of ['lines','breakdown'])$(m).onclick=()=>{mode=m;$('lines').setAttribute('aria-pressed',String(m==='lines'));$('breakdown').setAttribute('aria-pressed',String(m==='breakdown'));draw()};
 canvas.onpointermove=e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){const span=drag.end-drag.start;start=Math.max(0,Math.min(length()-span,drag.start-(mouse.x-drag.x)/(geom.r-geom.l)*span));end=start+span}draw()};
