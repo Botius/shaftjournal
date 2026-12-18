@@ -1,3 +1,4 @@
+import{configured,uploadGraph,openHosted}from './hosted.js';
 import{categories,colors,encode,decode,totals,example}from './codec.js';
 const $=id=>document.getElementById(id),canvas=$('plot'),ctx=canvas.getContext('2d');
 let data,mask=categories.map(()=>true),mode='breakdown',gross=false,start=0,end=1,mouse=null,drag=null,geom;
@@ -10,11 +11,11 @@ let loadGeneration=0;
 async function reload(){
  const generation=++loadGeneration;
  try{
-  const incoming=await decode(location.hash);if(generation!==loadGeneration)return;data=incoming;start=0;end=length();mouse=null;mask=categories.map(()=>true);$('empty').hidden=true;$('panel').hidden=false;
+  const incoming=await (location.hash.startsWith('#sj3=')?openHosted(location.hash):decode(location.hash));if(generation!==loadGeneration)return;data=incoming;start=0;end=length();mouse=null;mask=categories.map(()=>true);$('empty').hidden=true;$('panel').hidden=false;
   $('title').textContent=data.title;const last=data.points.at(-1),n=totals(last);
   $('net').textContent=money(n);$('rate').textContent=money((n-last[4])*3600/length());$('duration').textContent=time(length());
   $('details').textContent=data.points.length+' points · '+location.href.length+' URL characters';
-  $('status').textContent=location.hash.startsWith('#sj2=')?'Loaded from URL · lossless gzip compression':'Loaded from URL · legacy uncompressed link';
+  $('status').textContent=location.hash.startsWith('#sj3=')?'Encrypted shared graph · expires after 30 days':location.hash.startsWith('#sj2=')?'Loaded from URL · lossless gzip compression':'Loaded from URL · legacy uncompressed link';
   $('filters').replaceChildren();categories.forEach((c,i)=>{if(!data.points.some(p=>p[i+1]!==0))return;const b=document.createElement('button'),s=document.createElement('i');s.className='swatch';s.style.background=colors[i];b.append(s,document.createTextNode(c));b.setAttribute('aria-pressed','true');b.onclick=()=>{mask[i]=!mask[i];if(!mask.some((m,j)=>m&&data.points.some(p=>p[j+1]!==0)))mask.fill(true);$('filters').querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(mask[categories.indexOf(el.textContent)])));draw()};$('filters').append(b)});
   draw();
  }catch(e){if(generation!==loadGeneration)return;data=null;$('panel').hidden=true;$('empty').hidden=false;$('emptyTitle').textContent=location.hash?'Invalid graph link':'Open a graph link';$('message').textContent=location.hash?e.message:'This viewer reconstructs a graph from the link itself. Load the sample to create a compressed test link.';}
@@ -46,7 +47,20 @@ function draw(){
 }
 function reset(){if(!data)return;start=0;end=length();draw()}
 $('demo').onclick=async()=>{try{location.hash=await encode(example)}catch(e){$('empty').hidden=false;$('message').textContent=e.message}};
-$('share').onclick=async()=>{let url;try{url=new URL(location.href);url.hash=await encode(data);await navigator.clipboard.writeText(url.href);$('status').textContent='Compressed graph link copied · '+url.href.length+' characters.'}catch{prompt('Copy graph link:',url?.href||location.href)}};
+$('share').onclick=async()=>{
+ if(!data)return;
+ const button=$('share'),current=data,originalHash=location.hash;button.disabled=true;
+ let url;
+ try{
+   $('status').textContent='Preparing link…';
+   url=new URL(location.href);
+   url.hash=originalHash.startsWith('#sj3=')?originalHash:configured()?await uploadGraph(current):await encode(current);
+   try{await navigator.clipboard.writeText(url.href)}catch{prompt('Copy graph link:',url.href)}
+   $('status').textContent='Graph link ready · '+url.href.length+' characters.';
+ }catch(e){$('status').textContent=e.message+' You can still copy a self-contained link.'}
+ finally{button.disabled=false;}
+};
+$('offline').onclick=async()=>{if(!data)return;try{const url=new URL(location.href);url.hash=await encode(data);try{await navigator.clipboard.writeText(url.href)}catch{prompt('Copy graph link:',url.href)}$('status').textContent='Self-contained link ready.'}catch(e){$('status').textContent=e.message}};
 $('reset').onclick=reset;$('gross').onclick=()=>{gross=!gross;$('gross').setAttribute('aria-pressed',String(gross));draw()};
 for(const m of ['lines','breakdown'])$(m).onclick=()=>{mode=m;$('lines').setAttribute('aria-pressed',String(m==='lines'));$('breakdown').setAttribute('aria-pressed',String(m==='breakdown'));draw()};
 canvas.onpointermove=e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){const span=drag.end-drag.start;start=Math.max(0,Math.min(length()-span,drag.start-(mouse.x-drag.x)/(geom.r-geom.l)*span));end=start+span}draw()};

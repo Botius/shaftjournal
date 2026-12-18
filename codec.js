@@ -34,6 +34,9 @@ export async function decode(hash){
   if(!raw||raw.length>200000||!/^[A-Za-z0-9_-]+$/.test(raw))throw Error('Invalid graph link.');
   let bytes=from64(raw);
   if(hash.startsWith('#sj1='))return validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+  return decodeCompressed(bytes);
+}
+export async function decodeCompressed(bytes){
   bytes=await transform(bytes,new DecompressionStream('gzip'),MAX_DECODED);
   const payload=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   if(!Array.isArray(payload)||payload.length!==4||![0,1].includes(payload[1])||!Array.isArray(payload[2])||payload[2].length>4000)throw Error('Invalid compressed graph.');
