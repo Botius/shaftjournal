@@ -1,8 +1,8 @@
-import{recover}from './recovery.js?v=9';
-import{configured,uploadGraph,openHosted}from './hosted.js?v=9';
-import{categories,colors,encode,decode,totals}from './codec.js?v=9';
-import{isCorpse,caveKind,cleanName,shaftColor,visitsFrom,placeMarkers,corpseDrop,waypointFrom}from './markers.js?v=9';
-import{graphLink,recent,remember,clearRecent,removeRecent,markUnavailable,HOME}from './history.js?v=9';
+import{recover}from './recovery.js?v=10';
+import{configured,uploadGraph,openHosted}from './hosted.js?v=10';
+import{categories,colors,encode,decode,totals}from './codec.js?v=10';
+import{isCorpse,caveKind,cleanName,shaftColor,visitsFrom,placeMarkers,corpseDrop,waypointFrom}from './markers.js?v=10';
+import{graphLink,recent,remember,clearRecent,removeRecent,markUnavailable,HOME}from './history.js?v=10';
 const $=id=>document.getElementById(id),canvas=$('plot'),ctx=canvas.getContext('2d');
 const overlay=$('hoverPlot'),octx=overlay.getContext('2d');
 const font='14px "DM Mono", ui-monospace, Consolas, monospace';
@@ -104,7 +104,18 @@ async function reload(force=false){
  showMessage('Opening graph…');
  try{
   const incoming=await (location.hash.startsWith('#sj3=')?openHosted(location.hash):decode(location.hash));if(generation!==loadGeneration)return;data=incoming;start=0;end=length();mouse=null;mask=categories.map(()=>true);$('empty').hidden=true;$('panel').hidden=false;
-  $('title').textContent=data.title;const last=data.points.at(-1),n=totals(last);
+  $('title').textContent=data.title;
+  const waypoint=data.title!=='Mining session'&&data.meta?waypointFrom(data.meta.condition.split(' | ')):null;
+  $('waypointProgress').hidden=!waypoint;
+  if(waypoint){
+   $('waypointCount').textContent=waypoint.completed+'/'+waypoint.total+' waypoints';
+   $('waypointPercent').textContent=waypoint.percent.toFixed(1)+'%';
+   $('waypointPercent').style.color=waypoint.color;
+   $('waypointFill').style.width=waypoint.percent+'%';$('waypointFill').style.backgroundColor=waypoint.color;
+   $('waypointTrack').setAttribute('aria-valuenow',String(waypoint.percent));
+   $('waypointTrack').setAttribute('aria-valuetext',waypoint.value);
+  }
+  const last=data.points.at(-1),n=totals(last);
   $('net').textContent=money(n);$('rate').textContent=money((n-last[4])*3600/length());$('duration').textContent=time(length());
   $('panel').classList.toggle('extended',!!data.meta);document.querySelectorAll('[data-extended]').forEach(el=>el.hidden=!data.meta);
   $('metadata').textContent=data.meta?[...visibleConditions(data.meta.condition.split(' | ')),data.meta.vanguard?'Vanguard included':'Vanguard excluded',data.meta.missing?data.meta.missing+' unpriced':''].filter(Boolean).join(' · '):'';

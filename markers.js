@@ -16,7 +16,7 @@ export function waypointFrom(conditions){
   const p=completed/total;
   const a=p<.5?[223,137,137]:[214,189,112],b=p<.5?[214,189,112]:[156,199,181],f=p<.5?p*2:(p-.5)*2;
   const color=p===1?'#e3bd58':'#'+a.map((v,i)=>Math.round(v+(b[i]-v)*f).toString(16).padStart(2,'0')).join('');
-  return {value:completed+'/'+total+' ('+(p*100).toFixed(1)+'%)',color};
+  return {value:completed+'/'+total+' ('+(p*100).toFixed(1)+'%)',color,completed,total,percent:p*100};
  }
  return null;
 }
