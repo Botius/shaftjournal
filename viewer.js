@@ -1,8 +1,8 @@
-import{recover}from './recovery.js?v=8';
-import{configured,uploadGraph,openHosted}from './hosted.js?v=8';
-import{categories,colors,encode,decode,totals}from './codec.js?v=8';
-import{isCorpse,caveKind,cleanName,shaftColor,visitsFrom,placeMarkers,corpseDrop}from './markers.js?v=8';
-import{graphLink,recent,remember,clearRecent,removeRecent,markUnavailable,HOME}from './history.js?v=8';
+import{recover}from './recovery.js?v=9';
+import{configured,uploadGraph,openHosted}from './hosted.js?v=9';
+import{categories,colors,encode,decode,totals}from './codec.js?v=9';
+import{isCorpse,caveKind,cleanName,shaftColor,visitsFrom,placeMarkers,corpseDrop,waypointFrom}from './markers.js?v=9';
+import{graphLink,recent,remember,clearRecent,removeRecent,markUnavailable,HOME}from './history.js?v=9';
 const $=id=>document.getElementById(id),canvas=$('plot'),ctx=canvas.getContext('2d');
 const overlay=$('hoverPlot'),octx=overlay.getContext('2d');
 const font='14px "DM Mono", ui-monospace, Consolas, monospace';
@@ -35,7 +35,7 @@ function addItems(add,t,group,expanded){
   add(cleanName(item),money(value)+(positive?' ('+(value/positive*100).toFixed(1)+'%)':''),value<0?'#df8989':colors[group]);
  if(!expanded&&list.length>5)add((mobile()?'Tap Details':'Hold Shift')+' for all '+list.length+' items','','#a5abb5');
 }
-const visibleConditions=conditions=>conditions.filter(c=>!['Normal','Fiesta','Flask','Fiesta + Flask','Fiesta+Flask'].includes(c.trim()));
+const visibleConditions=conditions=>conditions.filter(c=>!c.trim().startsWith('Waypoint:')&&!['Normal','Fiesta','Flask','Fiesta + Flask','Fiesta+Flask'].includes(c.trim()));
 function renderRows(target,rows){
  target.replaceChildren();for(const [label,color] of rows){const el=document.createElement('div');el.style.color=color;el.textContent=label||' ';target.append(el)}
 }
@@ -202,6 +202,7 @@ function drawHover(){
  if(hit){octx.strokeStyle='#c8e9f8';octx.lineWidth=1;octx.strokeRect(hit.x-hit.radius-1,hit.y-hit.radius-1,2*hit.radius+2,2*hit.radius+2);}
  if(!hit){octx.fillStyle='#ffffff55';octx.fillRect(Math.round(mouse.x),g.t,1,g.b-g.t)}
  const expanded=shift||mobileDetails;const rows=[],add=(label,value='',color='#eee')=>rows.push([label+(value?': '+value:''),color]);
+ const addWaypoint=w=>{if(w)add('Waypoint',w.value,w.color);};
  if(hit?.corpse){
   const [title,...detail]=hit.m[1].split('\n');
   add(title,'',shaftColor(title));add('+'+time(hit.m[0]),'','#a5abb5');
@@ -209,8 +210,8 @@ function drawHover(){
   // Exported legacy summary contains rounded prices; do not invent an exact profit.
  }else if(hit?.kind){
   add(hit.m[1].split(' | ')[0],'',shaftColor(hit.m[1]));
-  if(visit){add(time(visit.start)+' – '+(visit.end===null?'Unknown':time(visit.end)));if(visit.end!==null)add('Duration',time(visit.end-visit.start));add('Corpses opened',String(visit.corpses));for(const c of visibleConditions(visit.conditions))add(c,'','#a5abb5');}
-  else{add('+'+time(hit.m[0]));for(const c of visibleConditions(hit.m[1].split(' | ').slice(1)))add(c,'','#a5abb5');}
+  if(visit){add(time(visit.start)+' – '+(visit.end===null?'Unknown':time(visit.end)));if(visit.end!==null)add('Duration',time(visit.end-visit.start));add('Corpses opened',String(visit.corpses));addWaypoint(visit.waypoint);for(const c of visibleConditions(visit.conditions))add(c,'','#a5abb5');}
+  else{add('+'+time(hit.m[0]));addWaypoint(waypointFrom(hit.m[1].split(' | ').slice(1)));for(const c of visibleConditions(hit.m[1].split(' | ').slice(1)))add(c,'','#a5abb5');}
  }else if(hit){add(cleanName(hit.m[1]));add('+'+time(hit.m[0]));}
  else{
   add('+'+time(p[0]));add($('netLabel').textContent,money(net(p)),net(p)<0?'#df8989':'#9cc7b5');
@@ -221,7 +222,8 @@ function drawHover(){
    add(categories[i],money(p[i+1])+(positive?' ('+(p[i+1]/positive*100).toFixed(1)+'%)':''),colors[i]);
    if(i===3&&p[7]!==p[4]){if(expanded)add('  Rewards',money(p[7]),'#a5abb5');add('  Keys',money(p[4]-p[7]),'#df8989');}
   }
-  if(visit){add('');add(visit.name,'',shaftColor(visit.name));add(time(visit.start)+' – '+time(visit.end));add('Duration',time(visit.end-visit.start));for(const c of visibleConditions(visit.conditions))add(c,'','#a5abb5');}
+  if(visit){add('');add(visit.name,'',shaftColor(visit.name));add(time(visit.start)+' – '+time(visit.end));add('Duration',time(visit.end-visit.start));addWaypoint(visit.waypoint);for(const c of visibleConditions(visit.conditions))add(c,'','#a5abb5');}
+  if(!visit&&data.meta)addWaypoint(waypointFrom(data.meta.condition.split(' | ')));
   if(data.meta&&mode==='breakdown'){let group=-1;for(let i=0;i<6;i++)if(mask[i]&&i!==3&&mouse.y>=y(bounds[i+1])&&mouse.y<y(bounds[i]))group=i;
    if(group>=0)addItems(add,p[0],group,expanded);
   }

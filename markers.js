@@ -7,6 +7,19 @@ export function shaftColor(label){
  const key=Object.keys(colors).find(k=>label.toLowerCase().includes(k));
  return colors[key]||'#b6c5cd';
 }
+export function waypointFrom(conditions){
+ for(const c of conditions){
+  const m=/^Waypoint: (\d{1,9})\/(\d{1,9})(?: \(\d+(?:\.\d+)?%\))?$/.exec(c.trim());
+  if(!m)continue;
+  const completed=Number(m[1]),total=Number(m[2]);
+  if(total<=0||completed>total)continue;
+  const p=completed/total;
+  const a=p<.5?[223,137,137]:[214,189,112],b=p<.5?[214,189,112]:[156,199,181],f=p<.5?p*2:(p-.5)*2;
+  const color=p===1?'#e3bd58':'#'+a.map((v,i)=>Math.round(v+(b[i]-v)*f).toString(16).padStart(2,'0')).join('');
+  return {value:completed+'/'+total+' ('+(p*100).toFixed(1)+'%)',color};
+ }
+ return null;
+}
 export function visitsFrom(markers){
  const visits=[],byMarker=new Map();
  let active=null;
@@ -14,11 +27,11 @@ export function visitsFrom(markers){
   const kind=caveKind(m[1]);
   if(kind==='entry'){
    const [name,...conditions]=m[1].slice(7).split(' | ');
-   active={name,conditions,start:m[0],end:null,corpses:0};
+   active={name,conditions,start:m[0],end:null,corpses:0,waypoint:waypointFrom(conditions)};
    visits.push(active);byMarker.set(m,active);
   }else if(kind==='exit'){
    const name=m[1].slice(6).split(' | ')[0];
-   if(active?.name===name){active.end=m[0];byMarker.set(m,active);}
+   if(active?.name===name){active.end=m[0];active.waypoint=waypointFrom(m[1].split(" | ").slice(1))||active.waypoint;byMarker.set(m,active);}
    active=null;
   }else if(active&&isCorpse(m[1]))active.corpses++;
  }
